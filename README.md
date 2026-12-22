@@ -1,61 +1,45 @@
 # Kafka Capacity Lab
 
-**Dois consumidores conseguem processar 100 mil eventos em uma hora?** Essa pergunta deu origem ao Kafka Capacity Lab, um laboratório interativo para estudar como a distribuição dos eventos, a latência e as falhas afetam a capacidade de consumo no Apache Kafka.
+O **Kafka Capacity Lab** é um laboratório interativo para estudar o desempenho de consumidores Apache Kafka. Seu objetivo é ajudar equipes de desenvolvimento, arquitetura e operação a entender o que limita a vazão, estimar a capacidade necessária e escolher quais hipóteses validar em testes de carga.
 
-O objetivo é ajudar quem desenvolve e opera aplicações orientadas a eventos a **identificar o que limita a vazão e decidir o que testar antes de escalar**. O laboratório permite formular uma hipótese, alterar uma variável por vez e comparar a previsão com o resultado de um teste de carga.
+[**Abrir o laboratório**](https://murilohenzo.github.io/kafka-capacity-lab/) · [Usar offline](#usar-offline) · [Licença](LICENSE)
 
-[**Abrir o laboratório no GitHub Pages**](https://murilohenzo.github.io/kafka-capacity-lab/)
+## O que o laboratório permite investigar
 
-## O cenário que motivou o laboratório
+| Pergunta | O que comparar |
+|---|---|
+| O grupo consegue acompanhar a produção de eventos? | Taxa de entrada, vazão de processamento e evolução do backlog. |
+| O que determina o tempo para concluir o trabalho pendente? | Volume por partição, capacidade de cada consumidor e prazo disponível. |
+| Quando aumentar o paralelismo ajuda? | Partições disponíveis, consumidores ativos e limites dos serviços chamados pela aplicação. |
+| Como a latência afeta o consumo? | Tempo de processamento, chamadas externas e frequência de confirmação dos offsets. |
+| Como o grupo se recupera de uma falha? | Novas tentativas, pausas de rebalanceamento e tempo para recuperar o atraso. |
+| O lote cabe no intervalo entre chamadas de `poll()`? | Tamanho do lote, latência de cauda e pausas durante o processamento. |
 
-Uma aplicação com Apache Camel consome um evento do Kafka, encaminha a operação aos serviços responsáveis e confirma o offset depois que as etapas obrigatórias terminam com sucesso. Enquanto aguarda as respostas, o consumidor ocupa parte do tempo disponível para processar os próximos registros.
+## Como conduzir um experimento
 
-Para concluir 100 mil eventos em 60 minutos, sem novas entradas, a aplicação precisa sustentar **27,78 conclusões por segundo**. Se a equipe quiser reservar 12 minutos para imprevistos, a meta sobe para **34,72 conclusões por segundo**.
+1. **Defina a pergunta.** Escolha o indicador que vai orientar a decisão, como tempo para zerar o backlog, vazão sustentável ou margem até o prazo.
+2. **Estabeleça uma referência.** Informe o volume pendente, a taxa de entrada, a distribuição entre partições e a latência de processamento. Use medições do ambiente quando disponíveis.
+3. **Isole uma variável.** Salve a referência em **Cenários**, altere um parâmetro e compare os resultados. Observe tanto a projeção do grupo quanto a das partições individuais.
+4. **Valide a hipótese.** Reproduza as condições em um teste de carga e compare os tempos, os eventos únicos concluídos e os offsets confirmados por partição.
 
-O laboratório permite investigar por que uma aplicação pode começar acima da vazão mínima e, ainda assim, perder o prazo.
+A opção **Exportar** gera um arquivo JSON para reproduzir o experimento e arquivos CSV para analisar os resultados. Use **Imprimir / PDF** para compartilhar um resumo das premissas e projeções.
 
-## Por que a distribuição entre partições muda o prazo?
+## Como interpretar os resultados
 
-No simulador, selecione **Referência · 2 pods / 2 partições**. Depois, altere o cenário para **Partição quente · 70/30** e abra a aba **Partições**.
+A vazão inicial mostra quanto o grupo consegue processar enquanto há trabalho disponível. À medida que algumas filas se esvaziam, a vazão total pode cair. Por isso, vale investigar qual consumidor concentra o trabalho restante e quanto tempo levará para concluí-lo.
 
-Mantenha dois consumidores ativos, um por partição, com latência média de 50 ms, eficiência de 80% e nenhuma entrada adicional. A única mudança é a distribuição dos registros.
+O simulador considera a primeira vez em que todas as filas chegam a zero. Um evento enviado a um tópico de falhas (DLT) pode sair do backlog e continuar pendente para o negócio. Avalie separadamente a conclusão das operações e a confirmação dos offsets.
 
-| Registros em P0 e P1 | Vazão inicial do grupo | Tempo para zerar a fila | Pendentes após 1 hora |
-|---|---:|---:|---:|
-| 50.000 e 50.000 | 32 reg/s | 52 min 05 s | 0 |
-| 70.000 e 30.000 | 32 reg/s | 1 h 12 min 55 s | 12.400 |
+Os resultados são estimativas calculadas no navegador. O laboratório não se conecta ao cluster, não altera configurações e não executa testes de carga. Consulte o **Guia operacional** para conhecer as fórmulas, as premissas e as limitações do modelo.
 
-Cada consumidor processa 16 registros por segundo. Na divisão 70/30, a fila menor termina em 31 min 15 s. A partir daí, só o consumidor responsável pela partição maior tem trabalho pendente. A vazão do grupo cai pela metade.
+## Usar offline
 
-**O que observar no ambiente real?** Acompanhe o volume e o ritmo de conclusão de cada partição. Uma média do grupo pode esconder justamente a fila que determina o tempo total.
+Baixe o arquivo [`index.html`](index.html) e abra-o em um navegador com JavaScript habilitado. O simulador funciona sem instalar dependências ou iniciar um servidor.
 
-## Outras hipóteses para testar
-
-| Pergunta | Experimento | O que observar |
-|---|---|---|
-| Adicionar pods resolve o atraso? | Dobre os pods e mantenha duas partições. | Quantos consumidores recebem partições e quanto muda a duração. |
-| Quanto tempo os serviços podem levar para responder? | Aumente a latência de um serviço por vez. | Em que ponto a aplicação perde a reserva e depois ultrapassa o prazo. |
-| O grupo consegue recuperar o atraso após um rollout? | Simule a perda de um pod por dez minutos com novas entradas. | Quanto a fila cresce e quanto tempo leva para voltar a zero. |
-| Um lote maior cabe no intervalo entre chamadas de `poll()`? | Varie `max.poll.records` e a latência de cauda. | Quanto do intervalo é consumido pelo processamento e pelas pausas. |
-
-## Como confrontar a simulação com um teste de carga
-
-1. **Registre as condições iniciais.** Anote o backlog por partição, os consumidores ativos, a taxa de entrada e o prazo.
-2. **Calibre a rota.** Em **Rota Camel e commit**, escolha **Tempo médio completo medido**. Se a medição já inclui retries e commit, evite descontar esses custos novamente na eficiência.
-3. **Compare previsão e execução.** Meça o tempo total, os eventos únicos concluídos e os offsets confirmados por partição. Quando houver diferença, investigue primeiro a fila que demorou mais.
-4. **Repita o teste mudando uma variável.** Exporte o cenário em JSON para reproduzir as condições e comparar os resultados.
-
-> [!IMPORTANT]
-> O simulador estima quando a fila chega a zero pela primeira vez. Um evento encaminhado com sucesso ao tópico de falhas (DLT) reduz o backlog, mas a operação de negócio pode continuar pendente. Se o SLA exige a conclusão de todas as operações, reconcilie também os eventos da DLT.
-
-## Escopo
-
-O laboratório roda no navegador e usa apenas os parâmetros informados. Para usá-lo offline, baixe o [index.html](index.html) e abra o arquivo em um navegador com JavaScript habilitado. A aba **Guia operacional** reúne as fórmulas, as premissas e as referências técnicas.
-
-Os números do experimento são projeções. O laboratório não se conecta ao cluster nem executa testes de carga. A atribuição real de partições, a concorrência e os limites dos serviços precisam ser verificados no ambiente de teste.
+Os cenários salvos ficam no navegador. Para transferi-los entre a versão online e a local, exporte o JSON em uma delas e importe-o em **Cenários** na outra.
 
 ## Licença
 
 Copyright 2026 Murilo Henzo.
 
-Kafka Capacity Lab é distribuído sob a [Apache License, Version 2.0](LICENSE).
+O Kafka Capacity Lab é distribuído sob a [Apache License, Version 2.0](LICENSE).
