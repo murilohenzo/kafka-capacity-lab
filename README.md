@@ -1,90 +1,61 @@
 # Kafka Capacity Lab
 
-[**Abrir o simulador**](https://murilohenzo.github.io/kafka-capacity-lab/) · [Executar localmente](#executar-localmente) · [Como interpretar os resultados](#como-interpretar-os-resultados)
+**Dois consumidores conseguem processar 100 mil eventos em uma hora?** Essa pergunta deu origem ao Kafka Capacity Lab, um laboratório interativo para estudar como a distribuição dos eventos, a latência e as falhas afetam a capacidade de consumo no Apache Kafka.
 
-Quanto tempo um grupo de consumidores leva para processar 100 mil eventos? O Kafka Capacity Lab estima a vazão e o tempo para zerar o backlog de um tópico Kafka. Você pode comparar a distribuição entre partições, a latência de uma rota Apache Camel, a frequência de commit e o efeito de perder um pod.
+O objetivo é ajudar quem desenvolve e opera aplicações orientadas a eventos a **identificar o que limita a vazão e decidir o que testar antes de escalar**. O laboratório permite formular uma hipótese, alterar uma variável por vez e comparar a previsão com o resultado de um teste de carga.
 
-O simulador roda no navegador, em um único arquivo HTML com CSS e JavaScript. Os cálculos usam os dados informados por você. A aplicação não acessa o cluster, não lê mensagens e não altera configurações.
+[**Abrir o laboratório no GitHub Pages**](https://murilohenzo.github.io/kafka-capacity-lab/)
 
-## Primeiro experimento
+## O cenário que motivou o laboratório
 
-1. Abra o [Kafka Capacity Lab](https://murilohenzo.github.io/kafka-capacity-lab/) e mantenha o cenário **Referência · 2 pods / 2 partições**.
-2. Em **Visão geral**, observe o tempo para zerar a fila e a meta de conclusão.
-3. Em **Parâmetros**, selecione **Partição quente · 70/30** e abra **Partições**.
-4. Compare as duas filas. Use **Restaurar** para voltar à referência.
+Uma aplicação com Apache Camel consome um evento do Kafka, encaminha a operação aos serviços responsáveis e confirma o offset depois que as etapas obrigatórias terminam com sucesso. Enquanto aguarda as respostas, o consumidor ocupa parte do tempo disponível para processar os próximos registros.
 
-Os dois cenários têm 100.000 registros, dois consumidores ativos, latência média de 50 ms, eficiência de 80% e nenhuma entrada adicional. O prazo é de 60 minutos. Uma reserva de 20% antecipa a meta para 48 minutos.
+Para concluir 100 mil eventos em 60 minutos, sem novas entradas, a aplicação precisa sustentar **27,78 conclusões por segundo**. Se a equipe quiser reservar 12 minutos para imprevistos, a meta sobe para **34,72 conclusões por segundo**.
 
-| Distribuição | Vazão inicial | Tempo para zerar | Pendentes aos 60 min |
+O laboratório permite investigar por que uma aplicação pode começar acima da vazão mínima e, ainda assim, perder o prazo.
+
+## Por que a distribuição entre partições muda o prazo?
+
+No simulador, selecione **Referência · 2 pods / 2 partições**. Depois, altere o cenário para **Partição quente · 70/30** e abra a aba **Partições**.
+
+Mantenha dois consumidores ativos, um por partição, com latência média de 50 ms, eficiência de 80% e nenhuma entrada adicional. A única mudança é a distribuição dos registros.
+
+| Registros em P0 e P1 | Vazão inicial do grupo | Tempo para zerar a fila | Pendentes após 1 hora |
 |---|---:|---:|---:|
-| 50.000 / 50.000 | 32 reg/s | 52 min 05 s | 0 |
-| 70.000 / 30.000 | 32 reg/s | 1 h 12 min 55 s | 12.400 |
+| 50.000 e 50.000 | 32 reg/s | 52 min 05 s | 0 |
+| 70.000 e 30.000 | 32 reg/s | 1 h 12 min 55 s | 12.400 |
 
-Cada consumidor processa 16 registros por segundo. No segundo cenário, a fila menor termina em 31 min 15 s. O consumidor responsável pela partição maior ainda precisa terminar sozinho. Por isso, a mesma vazão inicial pode levar a resultados diferentes no prazo.
+Cada consumidor processa 16 registros por segundo. Na divisão 70/30, a fila menor termina em 31 min 15 s. A partir daí, só o consumidor responsável pela partição maior tem trabalho pendente. A vazão do grupo cai pela metade.
 
-## O que testar
+**O que observar no ambiente real?** Acompanhe o volume e o ritmo de conclusão de cada partição. Uma média do grupo pode esconder justamente a fila que determina o tempo total.
 
-| Pergunta | Onde investigar |
-|---|---|
-| Vou cumprir o SLA mesmo com novas entradas? | **Visão geral** mostra a vazão mínima, a reserva e o saldo no prazo. |
-| Como uma chave muito frequente afeta a fila? | **Partições** permite comparar distribuição equilibrada, concentração na P0 e contagens manuais. |
-| Qual latência a rota pode tolerar? | **Latência e commit** compara a duração estimada para várias latências e frequências de confirmação. |
-| Quanto custa uma indisponibilidade? | **Resiliência** mostra o efeito de retries, backoff, DLT, perda de pod e interrupção total. |
-| O lote cabe no intervalo entre polls? | **Tuning Kafka** estima o orçamento de tempo e gera um exemplo de YAML para Camel Spring Boot. |
-| Como verificar a estimativa em um teste de carga? | **Guia operacional** reúne fórmulas, métricas, hipóteses e referências técnicas. |
+## Outras hipóteses para testar
 
-## Como interpretar os resultados
+| Pergunta | Experimento | O que observar |
+|---|---|---|
+| Adicionar pods resolve o atraso? | Dobre os pods e mantenha duas partições. | Quantos consumidores recebem partições e quanto muda a duração. |
+| Quanto tempo os serviços podem levar para responder? | Aumente a latência de um serviço por vez. | Em que ponto a aplicação perde a reserva e depois ultrapassa o prazo. |
+| O grupo consegue recuperar o atraso após um rollout? | Simule a perda de um pod por dez minutos com novas entradas. | Quanto a fila cresce e quanto tempo leva para voltar a zero. |
+| Um lote maior cabe no intervalo entre chamadas de `poll()`? | Varie `max.poll.records` e a latência de cauda. | Quanto do intervalo é consumido pelo processamento e pelas pausas. |
 
-Para uma primeira estimativa, use a latência média completa por registro, em milissegundos, e a eficiência como fração. Com 80% de eficiência, use 0,8 nas fórmulas.
+## Como confrontar a simulação com um teste de carga
 
-- **Consumidores ativos** = menor valor entre o número de partições e o total de consumidores do grupo.
-- **Capacidade por consumidor** = 1.000 × eficiência ÷ latência média. Se houver teto global de processamento, o modelo divide esse limite igualmente entre consumidores ativos.
-- **Vazão mínima** = backlog inicial ÷ prazo em segundos + novas entradas por segundo.
-- **Tempo para zerar em regime constante** = maior tempo entre as filas dos consumidores. Para cada fila com saldo positivo, divida o backlog pela capacidade líquida após descontar as entradas. Se essa capacidade for zero ou negativa, a fila não converge.
-
-### Calibrar com medições
-
-Em **Rota Camel e commit**, selecione **Tempo médio completo medido**. Inclua os custos de processamento, retries e commit amortizado. Desconte na eficiência somente perdas que ainda não entraram nessa média.
-
-Compare a projeção com a duração observada, o número de eventos únicos concluídos e os offsets confirmados por partição. Repita o teste com a distribuição de chaves e a concorrência esperadas em produção.
+1. **Registre as condições iniciais.** Anote o backlog por partição, os consumidores ativos, a taxa de entrada e o prazo.
+2. **Calibre a rota.** Em **Rota Camel e commit**, escolha **Tempo médio completo medido**. Se a medição já inclui retries e commit, evite descontar esses custos novamente na eficiência.
+3. **Compare previsão e execução.** Meça o tempo total, os eventos únicos concluídos e os offsets confirmados por partição. Quando houver diferença, investigue primeiro a fila que demorou mais.
+4. **Repita o teste mudando uma variável.** Exporte o cenário em JSON para reproduzir as condições e comparar os resultados.
 
 > [!IMPORTANT]
-> A simulação termina na primeira drenagem da fila. Um registro encaminhado à DLT com publicação confirmada reduz o backlog e precisa de reconciliação separada. Se o SLA exige sucesso de negócio para cada evento, acompanhe também os registros enviados à DLT.
+> O simulador estima quando a fila chega a zero pela primeira vez. Um evento encaminhado com sucesso ao tópico de falhas (DLT) reduz o backlog, mas a operação de negócio pode continuar pendente. Se o SLA exige a conclusão de todas as operações, reconcilie também os eventos da DLT.
 
-### Limites do modelo
+## Escopo
 
-- A atribuição das partições é simulada em rodízio. Confira a atribuição real do grupo e o volume por partição. Criar novas partições não redistribui o histórico.
-- O paralelismo entre serviços pressupõe chamadas independentes. Teste a capacidade dos serviços, dos pools de conexão e da infraestrutura antes de extrapolar a vazão.
-- O orçamento conservador de poll usa a maior latência entre a média e a cauda informadas. Ele não representa o P99 do lote. Compare com o maior intervalo observado entre chamadas de `poll()`.
-- O YAML é um ponto de partida. Confira a versão do Camel, o tratamento de erros e a confirmação explícita dos offsets na rota.
+O laboratório roda no navegador e usa apenas os parâmetros informados. Para usá-lo offline, baixe o [index.html](index.html) e abra o arquivo em um navegador com JavaScript habilitado. A aba **Guia operacional** reúne as fórmulas, as premissas e as referências técnicas.
 
-## Executar localmente
+Os números do experimento são projeções. O laboratório não se conecta ao cluster nem executa testes de carga. A atribuição real de partições, a concorrência e os limites dos serviços precisam ser verificados no ambiente de teste.
 
-Baixe o [index.html](https://github.com/murilohenzo/kafka-capacity-lab/blob/main/index.html) e abra o arquivo em um navegador com JavaScript habilitado. Também é possível servir o projeto localmente com Python 3.
+## Licença
 
-```bash
-git clone https://github.com/murilohenzo/kafka-capacity-lab.git
-cd kafka-capacity-lab
-python -m http.server 8000 --bind 127.0.0.1
-```
+Copyright 2026 Murilo Henzo.
 
-Acesse [http://127.0.0.1:8000](http://127.0.0.1:8000). O projeto dispensa instalação de pacotes e etapa de compilação.
-
-## Salvar e compartilhar cenários
-
-- **Cenários** salva cópias no navegador e permite comparar uma simulação salva com a atual.
-- **Exportar** gera JSON para reabrir a simulação ou CSV para analisar partições e topologias. Para carregar um JSON, use **Cenários**.
-- **Imprimir / PDF** gera um resumo do cenário ativo.
-
-Os cenários salvos no navegador dependem da origem do site. Para passar da versão local para a versão publicada, exporte e importe o JSON. Revise os dados antes de compartilhar arquivos ou abrir uma issue pública.
-
-## Publicação
-
-A branch `main` contém o código-fonte e a documentação. O [GitHub Pages](https://murilohenzo.github.io/kafka-capacity-lab/) publica a raiz da branch `gh-pages`. Para atualizar o site, leve a versão validada do `index.html` para essa branch e acompanhe a [execução do deploy](https://github.com/murilohenzo/kafka-capacity-lab/actions).
-
-## Referências
-
-- [Apache Kafka 4.1 · Configurações do consumidor](https://kafka.apache.org/41/configuration/consumer-configs/)
-- [Apache Kafka 4.1 · Monitoramento](https://kafka.apache.org/41/operations/monitoring/)
-- [Apache Camel 4.18.x · Kafka e commit manual](https://camel.apache.org/components/4.18.x/kafka-component.html)
-- [Apache Camel 4.18.x · Multicast](https://camel.apache.org/components/4.18.x/eips/multicast-eip.html)
+Kafka Capacity Lab é distribuído sob a [Apache License, Version 2.0](LICENSE).
