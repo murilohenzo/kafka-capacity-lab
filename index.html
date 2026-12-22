@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Kafka Capacity Lab 2.0 · Engenharia de performance</title>
+<style>
+:root{color-scheme:light;--bg:#f1f5f8;--paper:#fff;--text:#142c41;--muted:#52687a;--line:#dce5eb;--soft:#f6f9fb;--accent:#006e68;--mint:#e1f5ef;--purple:#655ac5;--warn:#91510d;--sand:#fff3df;--bad:#ae3044;--rose:#fff0f1;--shade:0 2px 4px #1b405006;--plot:#09897f}
+html.dark{color-scheme:dark;--bg:#0b1622;--paper:#122436;--text:#eef6ff;--muted:#afc3d6;--line:#2d4659;--soft:#192f41;--accent:#74e1cb;--mint:#183f3d;--purple:#b5adff;--warn:#ffd18b;--sand:#46341f;--bad:#ffadba;--rose:#482937;--plot:#57d5bb}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+[hidden],#report{display:none!important}h1,h2,h3,p,ul,ol,pre{margin:0}h1,h2,h3{line-height:1.25;letter-spacing:-.026em}h1{font-size:21px}h2{font-size:clamp(23px,2vw,30px)}h3{font-size:17px}p+p,li+li{margin-top:7px}ul,ol{padding-left:20px}a{color:var(--accent);text-underline-offset:3px}
+button,input,select,textarea{color:inherit;font:inherit;min-width:0}button,select,summary{cursor:pointer}button,input,select,textarea{border-radius:8px;border:1px solid var(--line);background:var(--paper);padding:8px 11px}
+button{font-weight:620;font-size:13px;transition:background .15s}button:hover{background:var(--soft);border-color:var(--muted)}button:disabled{opacity:.45;cursor:default}button.primary{color:#fff;background:#00756c;border-color:transparent}button.primary:hover{background:#005951}button.flat{color:var(--accent);border:0;background:transparent;padding:4px}button.flat:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #39adcd;outline-offset:2px}input,select,textarea{width:100%;padding:8px 9px;background:var(--soft);font-size:14px}input:invalid,textarea:invalid{border-color:var(--bad)}
+small,.sub,.note{display:block;color:var(--muted);font-size:12px;line-height:1.55}.sub{font-size:13px}.note{margin-top:11px}.kicker{font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.flex,.row,.actions,.brand,.legend,.switches{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row{justify-content:space-between}.wrap{max-width:1460px;margin:auto;padding:0 3.2vw}header{background:#0c2236;color:#f5fbff}header .wrap{min-height:75px;padding-block:15px}.brand svg{width:38px;height:38px}.brand span{font:600 11px ui-monospace,monospace;background:#214558;color:#90e3d5;border:1px solid #315667;border-radius:5px;padding:3px 6px}
+.actions{gap:7px}header button{background:#18354b;color:#f2f7fb;border-color:#345269}header button:hover{background:#254961}header button.primary{background:#9deada;color:#0c3740}header button.primary:hover{background:#77d4c1}
+nav{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}nav .wrap{display:flex;overflow:auto;gap:25px;scrollbar-width:thin}nav button{flex:none;border:0;border-bottom:3px solid transparent;background:transparent;padding:15px 2px 12px;color:var(--muted);border-radius:0;font-size:14px}nav button[aria-current]{border-color:var(--accent);color:var(--accent)}
+main.wrap{display:grid;grid-template-columns:minmax(290px,325px) minmax(0,1fr);gap:24px;padding-block:24px 40px;align-items:start}
+main>*{min-width:0}.card,aside{background:var(--paper);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shade)}.card{padding:20px;min-width:0}.stack{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.two,.fields,.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.tile{padding:16px}.tile b{font-size:clamp(21px,2.05vw,32px);line-height:1.18;display:block;letter-spacing:-.045em;overflow-wrap:anywhere;margin:7px 0}.tile b em{font-size:13px;font-weight:550;letter-spacing:0;font-style:normal;color:var(--muted)}.tile strong,.name{font-size:12px;color:var(--muted);font-weight:650}.tile:first-child b{color:var(--accent)}
+aside .top{padding:17px 17px 16px}.top select{margin-top:10px;font-weight:600;background:var(--mint);color:var(--accent);border:1px solid transparent}.top small{margin-top:6px}
+details{border-top:1px solid var(--line)}summary{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:650;list-style:none;padding:14px 17px}summary::-webkit-details-marker{display:none}summary:after{content:"+";font-size:18px;font-weight:450;color:var(--accent)}details[open]>summary:after{content:"−"}details[open]>summary{padding-bottom:10px}summary:hover{color:var(--accent)}
+.fields{padding:0 17px 17px;gap:12px 10px;align-items:start}.fields label{display:block;min-width:0;font-size:12px;font-weight:600;overflow-wrap:anywhere}.fields label>span{display:block;margin-bottom:5px}.fields small{font-weight:400;margin-top:4px}.full{grid-column:1/-1}.fields .note{margin:0}.fields select{font-size:13px}textarea{resize:vertical}#mobile{display:none}aside .bottom{padding:15px 17px;border-top:1px solid var(--line)}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:650;padding:5px 10px;border-radius:20px}.pill:before,.dot{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;flex:none}.good{color:var(--accent);background:var(--mint)}.warn{color:var(--warn);background:var(--sand)}.bad{color:var(--bad);background:var(--rose)}.msg{padding:14px 16px;border-radius:10px;font-size:13px;overflow-wrap:anywhere}.msg strong{display:block;font-size:14px;margin-bottom:3px}.msg ul{margin-top:5px}
+.heading h2{margin:4px 0 6px}.heading{padding:1px 0}.legend{font-size:12px;gap:15px;color:var(--muted)}.legend span{display:flex;align-items:center;gap:6px}.line{width:17px;border-top:3px solid var(--plot)}.line.dash{border-top:2px dashed var(--purple)}.line.limit{border-top:2px dotted var(--warn)}.plot{display:block;width:100%;margin:12px 0 3px;overflow:visible}.plot text{font:12px "Segoe UI",system-ui,sans-serif;fill:var(--muted)}.plot .annot{font-weight:700;fill:var(--accent)}.plot .anno2{font-weight:700;fill:var(--warn)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line);margin-top:10px;padding-top:13px;gap:12px}.stats b,.list b{font-size:16px;overflow-wrap:anywhere}.list>div{display:flex;gap:12px;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}.list b{text-align:right;font-size:14px}.list>div:last-child{border:0}.bar{height:8px;border-radius:8px;overflow:hidden;background:var(--line);margin:8px 0}.bar i{height:100%;display:block;background:var(--plot);border-radius:8px}
+.scroll{overflow:auto;max-width:100%;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:10px 11px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{background:var(--soft);font-size:12px;color:var(--muted);font-weight:650}td:first-child,th:first-child{text-align:left}tr:last-child td{border-bottom:0}tr.selected{background:var(--mint)}.doc td,.doc th{text-align:left;white-space:normal;overflow-wrap:anywhere}.doc td:first-child{width:32%;font-weight:600}.doc h3{margin-bottom:10px}.doc p,.doc li{font-size:14px}.doc p+ol,.doc p+ul{margin-top:10px}
+code,pre{font:13px/1.55 ui-monospace,Consolas,monospace}code{overflow-wrap:anywhere}pre{padding:15px;background:#0e273a;color:#cbf5ed;white-space:pre;overflow:auto;border-radius:9px;margin:12px 0}.math{background:var(--soft);padding:13px;border-radius:8px;margin:12px 0;overflow-wrap:anywhere}.flow{display:flex;gap:7px;align-items:center;margin-top:12px;flex-wrap:wrap}.flow b{flex:1;min-width:100px;background:var(--soft);border:1px solid var(--line);padding:9px;border-radius:8px;text-align:center;font-size:13px}
+#issue{position:sticky;top:58px;z-index:4}#toast{position:fixed;z-index:20;bottom:20px;left:50%;transform:translateX(-50%);box-shadow:0 4px 20px #10263833;width:max-content;max-width:90%}
+dialog{background:var(--paper);color:var(--text);width:min(94vw,525px);padding:22px;border-radius:16px;border:1px solid var(--line)}dialog::backdrop{background:#061e3266}footer{padding-bottom:30px!important}
+@media(min-width:1550px){.wrap{padding-inline:48px}}
+@media(max-width:1160px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}main.wrap{gap:16px;grid-template-columns:290px minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.card{padding:16px}.tile{padding:13px}.wrap{padding-inline:2vw}}
+@media(max-width:880px){main.wrap{display:block;padding-block:14px}aside{margin-bottom:16px}#mobile{display:block}#controls:not(.show){display:none}.wrap{padding-inline:4vw}.top select{width:100%}nav .wrap{gap:18px}header .wrap{gap:14px}h1{font-size:19px}.tile b{font-size:26px}header .actions{gap:5px}header button{font-size:12px;padding:7px 9px}.heading .pill{margin-top:3px}}
+@media(max-width:540px){.tiles,.stack{gap:10px}.stats{gap:6px}.stats b{font-size:14px}.tile b{font-size:22px}.tile{padding:12px}.card:not(.tile){padding:14px}.legend{gap:9px;font-size:11px}.flow{display:grid;grid-template-columns:1fr;text-align:center}.flow span{transform:rotate(90deg)}.brand{gap:7px}.brand svg{width:31px}.actions{width:100%}.actions button{flex:auto}.heading .sub{font-size:12px}.stats small{font-size:11px}.tiles small{font-size:11.5px}}
+@page{size:A4;margin:13mm}
+@media print{
+ html.dark,html{color-scheme:light;--text:#152a3d;--muted:#415567;--paper:white;--bg:white;--soft:#eef5f7;--line:#ccc;--accent:#00665f;--mint:#ebf7f5;--warn:#814600;--sand:#fff4dd;--bad:#94263a;--rose:#fff0f1;--purple:#524ca9;--plot:#057365}
+ body>*:not(#report){display:none!important}body{font-size:10pt;print-color-adjust:exact}#report{display:block!important}.sheet+.sheet{break-before:page}.sheet{display:grid;gap:11px}.sheet h2{font-size:19pt}.sheet h3{font-size:12pt}.sheet .card{padding:12px;box-shadow:none;break-inside:avoid}.sheet .tiles{grid-template-columns:repeat(4,1fr)}.sheet .tile b{font-size:14pt}.sheet .two{grid-template-columns:1fr 1fr}.sheet td,.sheet th{font-size:9pt;padding:5px;white-space:normal}.sheet .scroll{overflow:visible}.sheet .msg,.sheet .sub{font-size:9pt}.sheet .plot{width:100%;max-height:210px}.sheet pre{font-size:9pt;white-space:pre-wrap;color:#102538;background:#f0f5f7}.sheet .pill{font-size:9pt}.sheet .note{font-size:8pt}}
+@media print{
+ .sheet{gap:8px}.sheet .card{padding:10px}.sheet .tile{padding:9px}.sheet .plot{max-height:172px;margin:6px 0}.sheet .stats{padding-top:7px;margin-top:5px}.sheet .list>div{padding:6px 0}.sheet .list b{font-size:12px}.sheet .msg{padding:10px 13px}.sheet .pill{padding:3px 7px}.sheet .note{margin-top:6px}.sheet .scroll{margin-top:8px}.sheet .legend{font-size:11px}.sheet td,.sheet th{padding:4px}.sheet pre{line-height:1.36}.sheet .two{gap:10px}.sheet h2{font-size:17pt}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap row">
+<div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#144456"/><path d="M10 25V15M20 31V9M30 23V12" stroke="#84ead4" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="23" r="4" fill="white"/><circle cx="20" cy="15" r="4" fill="white"/><circle cx="30" cy="21" r="4" fill="white"/></svg><h1>Kafka Capacity Lab</h1><span>v2.0</span></div>
+<div class="actions"><button id="theme" aria-label="Alternar tema">Tema escuro</button><button id="library">Cenários</button><button id="print">Imprimir / PDF</button><button class="primary" id="export">Exportar ↓</button></div>
+</div></header>
+<nav aria-label="Seções"><div class="wrap" id="nav"></div></nav>
+<main class="wrap">
+<aside>
+<div class="top"><div class="row"><h3>Parâmetros</h3><div class="flex"><button class="flat" id="reset">Restaurar</button><button id="mobile" aria-controls="controls" aria-expanded="false">Editar</button></div></div>
+<select id="preset" aria-label="Cenário de partida"></select><small id="presetHint"></small></div>
+<div id="controls"><div id="inputs"></div><div class="bottom"><small>As alterações recalculam o cenário. As latências iniciais são hipóteses. Use medições da sua rota antes de decidir.</small></div></div>
+</aside>
+<article class="stack" id="main"><div class="msg bad" id="issue" role="alert" hidden></div><div id="out" class="stack"></div></article>
+</main>
+<footer class="wrap sub">Kafka Capacity Lab 2.0 · Simulação local de um grupo de consumidores · Sem conexão com o cluster</footer>
+<dialog id="files"><div class="row"><h3>Cenários locais</h3><button onclick="this.closest('dialog').close()">Fechar</button></div>
+<div class="stack" style="margin-top:14px"><label>Nome do cenário<input id="saveName" maxlength="60" placeholder="Ex. UAT · 2 pods"></label><button class="primary" id="save">Salvar cópia no navegador</button>
+<small>O armazenamento depende deste navegador e do endereço do arquivo. Exporte em JSON para transportar ou recuperar a simulação.</small>
+<label>Simulações salvas<select id="stored"></select></label><div class="flex"><button id="open">Carregar</button><button id="compare">Comparar com a atual</button><button id="remove">Excluir</button></div>
+<label>Importar cenário JSON (v1 ou v2)<input type="file" id="import" accept=".json,application/json"></label><div id="fileNote" role="status"></div></div></dialog>
+<dialog id="downloads"><div class="row"><h3>Exportar cenário</h3><button onclick="this.closest('dialog').close()">Fechar</button></div><div class="stack" style="margin-top:14px"><button id="json" class="primary">JSON · Parâmetros, resultados e YAML</button><button id="csv">CSV · Dados por partição</button><button id="csv2">CSV · Comparação de topologias</button><small>O JSON permite reabrir o cenário. O CSV usa ponto e vírgula como separador e vírgula decimal.</small></div></dialog>
+<div id="toast" role="status" hidden></div><div id="report"></div>
+<noscript>Ative o JavaScript no navegador para usar a calculadora.</noscript>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+const f=(n,d=2)=>Number.isFinite(n)?(Math.abs(n)<1e-10?0:n).toLocaleString('pt-BR',{maximumFractionDigits:d}):'—';
+const plural=(n,s,p)=>f(n)+' '+(n===1?s:p);
+const sec=s=>{if(!Number.isFinite(s))return 'Não converge';const t=Math.ceil(Math.max(0,s-1e-8));return [Math.floor(t/86400)+'d',Math.floor(t%86400/3600)+'h',Math.floor(t%3600/60)+'min',t%60+'s'].filter(x=>!/^0\D/.test(x)).join(' ')||'0s'};
+const ms=n=>f(n)+' ms',rate=n=>f(n)+' reg/s',pct=n=>f(n,1)+'%',ceil=n=>Math.max(0,Math.ceil(n-1e-8)),integer=n=>f(ceil(n),0);
+const tabs=['Visão geral','Partições','Latência e commit','Resiliência','Tuning Kafka','Guia operacional'];
+const presets=[
+ ['Referência · 2 pods / 2 partições',{},'100 mil eventos em 1 h, com 20% de reserva.'],
+ ['Partição quente · 70/30',{split:'hot',share:70},'70% dos eventos estão na P0.'],
+ ['Downstream lento',{downA:80},'O serviço A passou de 30 para 80 ms.'],
+ ['Falha de um pod · N−1',{incident:'pod',start:0,outage:1440,rebalance:0},'Um pod indisponível por 24 h.'],
+ ['Rollout · 10 minutos',{incident:'pod',start:15,outage:10,rebalance:20},'Perda de um pod após 15 min e duas pausas de 20 s.'],
+ ['Interrupção do downstream',{incident:'all',start:10,outage:10},'O fluxo inteiro para durante 10 minutos.'],
+ ['Pico de retries',{fail:10,retries:3,timeout:2000,backoff:200},'Uma em cada dez tentativas falha, em média.'],
+ ['Risco de rebalance',{pollRecords:2000},'Lote grande para o intervalo configurado.'],
+ ['Volume · 1 milhão',{records:1000000},'Mesma topologia com dez vezes o volume.'],
+ ['Escala futura · 4 × 4',{parts:4,pods:4},'Novo lote já distribuído em quatro partições.'],
+ ['Chamadas paralelas',{routeMode:'parallel'},'Serviços independentes e sem contenção.']
+];
+const groups=['Demanda e prazo','Topologia e distribuição','Rota Camel e commit','Retries e DLT','Falhas e recuperação','Poll e fetch'];
+const defs={},defaults={};
+function field(g,k,label,value,min=0,max=1e7,step='any',help='',full=false){
+ defs[k]={g,k,label,value,min,max,step,help,full};defaults[k]=value;
+}
+function select(g,k,label,options,help=''){field(g,k,label,Object.keys(options)[0],options,0,0,help,true)}
+field(0,'records','Backlog inicial',100000,1,1e12,1);
+field(0,'sla','SLA (min)',60,1,10080,1);
+field(0,'arrival','Entradas (reg/s)',0,0,1e8);
+field(0,'reserve','Reserva (%)',20,0,80,1);
+field(1,'pods','Pods',2,1,1000,1);
+field(1,'parts','Partições',2,1,10000,1);
+field(1,'perPod','Consumidores/pod',1,1,1000,1);
+field(1,'efficiency','Eficiência (%)',80,1,100,1,'Só perdas residuais.');
+select(1,'split','Distribuição do backlog',{even:'Equilibrada',hot:'Concentração na P0',manual:'Quantidade por partição'},'As chegadas seguem a mesma proporção do backlog.');
+field(1,'share','Parcela da P0 (%)',70,0,100,'any','O restante é dividido igualmente entre as demais.',true);
+field(1,'weights','Registros de P0, P1, …','50000, 50000',0,0,0,'Inteiros separados por vírgulas, espaços ou ponto e vírgula. A soma deve ser o backlog.',true);
+select(2,'routeMode','Modelo de latência',{sequential:'Sequencial · direct',parallel:'Paralelo · chamadas independentes',measured:'Tempo médio completo medido'});
+field(2,'processMs','Transformação (ms)',5);
+field(2,'otherMs','Outros custos (ms)',0);
+for(const [letter,v] of [['A',30],['B',10],['C',0]])field(2,'down'+letter,'Serviço '+letter+' (ms)',v);
+field(2,'commitMs','Commit (ms)',5);
+select(2,'strategy','Frequência de commit',{event:'Por evento',batch:'Por quantidade',poll:'Uma vez por poll cheio',time:'Por tempo · média observada'});
+field(2,'batch','Registros por commit',10,1,1000000,1,'Para commit temporal, use a média de registros confirmados por intervalo.',true);
+field(2,'measuredMs','Tempo médio por registro (ms)',50,0.001,1e7,'any','Inclua processamento, retries, DLT e commit amortizado. Ajuste a eficiência para evitar dupla contagem.',true);
+field(2,'downCap','Teto downstream (reg/s)',0,0,1e8,'any','Limite global de registros finalizados por segundo. Zero ignora o teto. Use registros, não requisições HTTP.',true);
+field(3,'fail','Falha por tentativa (%)',0,0,100);
+field(3,'retries','Retries máximos',2,0,10,1);
+field(3,'timeout','Falha / timeout (ms)',2000,0,1e7);
+field(3,'backoff','Backoff inicial (ms)',200);
+field(3,'factor','Multiplicador',2,1,5);
+field(3,'dltMs','Publicar DLT (ms)',10);
+field(3,'observedDLT','DLT observada (%)',0,0,100,'any','A latência medida já deve incluir os envios à DLT.',true);
+select(4,'incident','Incidente único',{none:'Sem interrupção',pod:'Perda temporária de um pod',all:'Parada de todo o fluxo'});
+field(4,'start','Início (min)',15,0,10080);
+field(4,'outage','Duração (min)',10,0.001,525600);
+field(4,'rebalance','Pausa por rebalance (s)',20,0,86400,'any','Duas pausas adicionais, na saída e no retorno do pod. Inclua o tempo de inicialização na duração.',true);
+field(5,'pollRecords','max-poll-records',100,1,1000000,1,'Máximo de registros entregues por poll.',true);
+field(5,'pollInterval','max-poll-interval-ms',300000,1,2147483647,1,'Intervalo máximo entre chamadas de poll().',true);
+field(5,'tailMs','Cauda (ms/reg)',200,0.1,1e7);
+field(5,'retryBudget','Extra/poll (ms)',5000,0,2147483647,1);
+field(5,'pollTimeout','poll-timeout-ms',1000,1,2147483647,1,'Espera máxima usada na estimativa conservadora.',true);
+field(5,'fetchMin','fetch-min-bytes',1,0,2147483647,1,'Mínimo solicitado por fetch.',true);
+field(5,'fetchWait','fetch-wait-max-ms',500,0,2147483647,1,'Espera do broker por dados suficientes.',true);
+field(5,'partitionFetch','max-partition-fetch-bytes',1048576,1,2147483647,1,'Orçamento por partição na resposta de fetch.',true);
+
+function inputHTML(d){
+ const {k,label,value,min,max,step,help,full}=d;
+ const control=k==='weights'?'<textarea id="weights" rows="3" maxlength="200000"></textarea>':typeof min==='object'?'<select id="'+k+'">'+Object.entries(min).map(([x,y])=>'<option value="'+x+'">'+y+'</option>').join('')+'</select>':'<input type="number" required id="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'">';
+ return '<label id="field-'+k+'" class="'+(full?'full':'')+'" title="'+esc(help||label)+'"><span>'+label+'</span>'+control+(help?'<small>'+help+'</small>':'')+'</label>';
+}
+$('inputs').innerHTML=groups.map((name,i)=>'<details id="group'+i+'" '+(i<2?'open':'')+'><summary>'+name+'</summary><div class="fields">'+Object.values(defs).filter(d=>d.g===i).map(inputHTML).join('')+(i===3?'<small class="full" id="retryNote"></small>':'')+'</div></details>').join('');
+$('nav').innerHTML=tabs.map((n,i)=>'<button data-page="'+i+'">'+n+'</button>').join('');
+$('preset').innerHTML=presets.map(([n],i)=>'<option value="'+i+'">'+n+'</option>').join('')+'<option value="-1" disabled>Personalizado</option>';
+function visibility(v){
+ const measured=v.routeMode==='measured';
+ const show={share:v.split==='hot'&&v.parts>1,weights:v.split==='manual',batch:['batch','time'].includes(v.strategy)&&!measured,observedDLT:measured,measuredMs:measured,start:v.incident!=='none',outage:v.incident!=='none',rebalance:v.incident==='pod'};
+ for(const k of ['downA','downB','downC','processMs','otherMs','commitMs','strategy','fail','retries','timeout','backoff','factor','dltMs'])show[k]=!measured;
+ for(const [k,val] of Object.entries(show)){$('field-'+k).hidden=!val;$(k).disabled=!val}
+ $('retryNote').textContent=measured?'Os custos de falhas já estão na média medida.':'Cada tentativa falha com a mesma probabilidade independente. Ao esgotar os retries, a publicação na DLT é considerada confirmada.';
+}
+function read(){
+ const v={};
+ for(const d of Object.values(defs))v[d.k]=typeof d.value==='number'?$(d.k).valueAsNumber:$(d.k).value;
+ visibility(v);
+ for(const d of Object.values(defs)){
+  if($(d.k).disabled){if(typeof d.value==='number'&&(!Number.isFinite(v[d.k])||v[d.k]<d.min||v[d.k]>d.max||d.step===1&&!Number.isInteger(v[d.k])))v[d.k]=d.value;continue}
+  if(!$(d.k).checkValidity())throw Error(d.label+' deve estar entre '+f(d.min,3)+' e '+f(d.max)+(d.step===1?', em números inteiros.':'.'));
+ }
+ if(v.split==='manual'){
+  const a=counts(v);
+  if(a.length!==v.parts||a.some(x=>!Number.isSafeInteger(x)||x<0)||a.reduce((s,x)=>s+x,0)!==v.records||!/^[\d\s,;]+$/.test(v.weights))throw Error('Informe '+v.parts+' quantidades inteiras somando '+f(v.records)+' no campo de registros por partição.');
+ }
+ return v;
+}
+function counts(v){
+ if(v.split==='manual')return v.weights.trim().split(/[\s,;]+/).map(Number);
+ const hot=v.split==='hot'&&v.parts>1,first=hot?Math.round(v.records*v.share/100):0;
+ const rest=v.records-first,n=v.parts-Number(hot);
+ return Array.from({length:v.parts},(_,i)=>hot&&i===0?first:Math.floor(rest/n)+Number(i-Number(hot)<rest%n));
+}
+function cost(v){
+ const measured=v.routeMode==='measured',p=v.fail/100;
+ const dl=measured?v.observedDLT/100:p**(v.retries+1);
+ const service=v.routeMode==='parallel'?Math.max(v.downA,v.downB,v.downC):v.downA+v.downB+v.downC;
+ const batch=v.strategy==='event'?1:v.strategy==='poll'?v.pollRecords:v.batch;
+ let lost=0,wait=0,attempts=1;
+ for(let i=1;i<=v.retries+1;i++){
+  lost+=v.timeout*p**i;
+  if(i<=v.retries){wait+=v.backoff*v.factor**(i-1)*p**i;attempts+=p**i}
+ }
+ const base=v.processMs+v.otherMs+(1-dl)*service+lost+wait+dl*v.dltMs;
+ const L=measured?v.measuredMs:base+v.commitMs/batch;
+ if(!Number.isFinite(L)||L<.001)throw Error('A latência média da rota deve ser de pelo menos 0,001 ms. Revise a rota e o custo das falhas.');
+ return {measured,service,dl,batch,lost,wait,attempts,base,L};
+}
+// Cada fase agrupa as partições pelo consumidor atribuído. A fila de cada grupo
+// é atendida proporcionalmente ao seu backlog inicial, com entradas na mesma proporção.
+function simulate(v,L,dist=counts(v),detail=false){
+ const D=v.sla*60,goal=D*(1-v.reserve/100),workers=v.pods*v.perPod,C=Math.min(v.parts,workers),unit=1000*v.efficiency/100/L;
+ let t=0,eta=Infinity,total=v.records,left=NaN,atD,drain=Array(v.parts).fill(Infinity);
+ let q=dist.slice(),points=[[0,total]],events=[];
+ const sum=a=>a.reduce((s,n)=>s+n,0);
+ function phase(end,n,label){
+  if(eta<Infinity||end<=t)return;
+  const cap=n?Math.min(unit,v.downCap?v.downCap/n:Infinity):0,groups=Array.from({length:n||1},()=>({b:0,w:0}));
+  for(let i=0;i<v.parts;i++){const g=groups[i%groups.length];g.b+=q[i];g.w+=dist[i]}
+  let finish=0;
+  for(const g of groups){
+   g.inflow=v.arrival*g.w/v.records;g.speed=cap-g.inflow;
+   g.dt=g.b>1e-8?(g.speed>0?g.b/g.speed:Infinity):(g.speed<0?Infinity:0);
+   finish=Math.max(finish,g.dt);
+  }
+  
+  const len=Math.min(end-t,finish);
+  const at=(g,s)=>g.dt<=s?0:Math.max(0,g.b-g.speed*s);
+  function split(s){return q.map((b,i)=>{
+   const g=groups[i%groups.length];if(!g.w)return 0;
+   if(g.speed<0)return b-g.speed*s*dist[i]/g.w;
+   return at(g,s)*(g.b>1e-8?b/g.b:dist[i]/g.w);
+  })}
+  if(t<=D&&t+len>=D){atD=split(D-t);left=sum(atD)}
+  if(detail){
+   let cuts=[...new Set(groups.map(g=>g.dt).filter(s=>s>0&&s<len))].sort((a,b)=>a-b);
+   if(cuts.length>120)cuts=cuts.filter((_,i)=>i%Math.ceil(cuts.length/120)===0);
+   for(const x of cuts)points.push([t+x,sum(groups.map(g=>at(g,x)))]);
+   events.push({t,end:t+len,n,label,cap,total});
+   for(let i=0;i<v.parts;i++){
+    const g=groups[i%groups.length];
+    if(!dist[i])drain[i]=0;
+    else if(q[i]>1e-8||g.speed<0)drain[i]=g.dt<=len?t+g.dt:Infinity;
+   }
+  }
+  if(!Number.isFinite(len)){
+   if(detail){const x=Math.max(D*1.3,t+1);points.push([x,sum(groups.map(g=>at(g,x-t)))])}
+   return;
+  }
+  q=split(len);t+=len;total=sum(q);
+  if(finish<=len){eta=t;total=0}
+  points.push([t,total]);
+ }
+ if(v.incident!=='none'){
+  let end=v.start*60;phase(end,C,'Operação normal');
+  if(v.incident==='pod')phase(end+=v.rebalance,0,'Rebalance de saída');
+  phase(end+=v.outage*60,v.incident==='pod'?Math.min(v.parts,Math.max(0,v.pods-1)*v.perPod):0,v.incident==='pod'?'Um pod a menos':'Parada total');
+  if(v.incident==='pod')phase(end+=v.rebalance,0,'Rebalance de retorno');
+ }
+ phase(Infinity,C,v.incident==='none'?'Operação normal':'Recuperação');
+ if(!Number.isFinite(left)){left=0;atD=Array(v.parts).fill(0)}
+ const cap=C?Math.min(unit,v.downCap?v.downCap/C:Infinity):0;
+ const loads=Array(C||1).fill(0);dist.forEach((b,i)=>loads[i%loads.length]+=b);
+ const peak=Math.max(...loads)/v.records,used=loads.filter(b=>b>0).length;
+ return {C,idle:workers-C,unit,cap,raw:unit*C*100/v.efficiency,effective:cap*used,net:cap*used-v.arrival,peak,loads,used,eta,left,atD,points,events,drain,dist,D,goal};
+}
+function evaluate(v){
+ const k=cost(v),m=simulate(v,k.L,counts(v),true);
+ const req=v.records/m.D+v.arrival,target=v.records/m.goal+v.arrival;
+ const limit=r=>v.downCap&&v.downCap/m.C+1e-10<r*m.peak?null:1000*v.efficiency/100/(r*m.peak);
+ const tail=Math.max(k.L,v.tailMs),extra=v.retryBudget+v.pollTimeout;
+ const worst=v.pollRecords*tail+extra,use=worst/v.pollInterval;
+ const safe=Math.max(0,Math.floor((.5*v.pollInterval-extra)/tail));
+ const needed=Math.max(1,ceil(target/m.unit)),impossible=v.downCap>0&&v.downCap+1e-10<target;
+ const ok=m.eta<=m.D+1e-7,goalOK=m.eta<=m.goal+1e-7;
+ const critical=use>=1||!ok,warning=!goalOK||use>=.5||k.dl>0;
+ const tone=critical?'bad':warning?'warn':'good';
+ const title=use>=1?'Risco crítico de rebalance':!ok?'Prazo excedido':k.dl>0?'Reconciliar envios à DLT':use>=.5?'Atenção ao poll':!goalOK?'Prazo atendido, reserva parcial':'Meta com reserva atendida';
+ return {v,...k,...m,req,target,max:limit(req),ideal:limit(target),worst,use,safe,needed,impossible,ok,goalOK,tone,title};
+}
+function advice(m){
+ const {v}=m,a=[];
+ if(!m.ok&&m.use>=1)a.push('A fila também excede o prazo de '+sec(m.D)+'.');
+ if(m.use>=1)a.push('O orçamento de '+sec(m.worst/1000)+' alcança ou ultrapassa o intervalo de '+sec(v.pollInterval/1000)+'. '+(m.safe?'Teste até '+f(m.safe)+' registros por poll para preservar metade do intervalo.':'Revise as pausas, os timeouts e a cauda antes de aumentar o lote.'));
+ else if(m.use>=.5)a.push('O lote usa '+pct(m.use*100)+' do intervalo. Meça o maior tempo entre polls e teste um lote menor.');
+ if(m.dl>0)a.push('A DLT recebe '+f(100*m.dl,6)+'% dos registros em expectativa. O fim da fila não comprova o sucesso de negócio.');
+ if(!m.measured&&m.lost+m.wait>m.L*.2)a.push('Falhas e backoff consomem '+pct((m.lost+m.wait)*100/m.L)+' do tempo médio. Revise a causa das falhas antes de aumentar o lote.');
+ if(m.impossible)a.push('O teto de '+rate(v.downCap)+' impede '+(v.downCap<m.req?'cumprir o prazo':'atingir a reserva')+'. Valide a capacidade dos serviços antes de adicionar consumidores.');
+ if(m.peak*m.C>1.001)a.push('O consumidor mais carregado recebe '+pct(m.peak*100)+' do trabalho. Confira chaves, lag e atribuição de partições. A capacidade ociosa de outro consumidor não elimina essa fila.');
+ if(v.incident!=='none')a.push(m.events.length>1||m.events[0].label!=='Operação normal'?'A projeção inclui a interrupção. Compare com o tempo sem incidente na aba Resiliência.':'A fila termina antes do incidente configurado.');
+ if(!m.goalOK&&m.ideal!=null&&v.incident==='none')a.push('Para terminar em '+sec(m.goal)+' com a distribuição atual, '+(m.L>m.ideal?'reduza a latência média de '+ms(m.L)+' para até '+ms(m.ideal):'mantenha a latência média em até '+ms(m.ideal))+'.'+(!m.impossible&&m.needed>m.C?' Um novo lote equilibrado exigiria pelo menos '+f(m.needed)+' consumidores ativos.':''));
+ if(m.ideal==null&&!m.impossible)a.push('A cota fixa de capacidade por consumidor limita a meta. Revise a distribuição da carga e o teto por consumidor.');
+ if(m.idle)a.push(f(m.idle)+' consumidor(es) sem partição. Aumentar apenas os pods preserva o limite de paralelismo.');
+ if(!Number.isFinite(m.eta))a.push('Ao menos uma fila não diminui. Compare as entradas de cada consumidor com sua vazão.');
+ if(!a.length)a.push('A simulação atinge a reserva. Confirme a projeção com uma execução controlada e meça eventos únicos concluídos, offsets confirmados e tempo entre polls.');
+ return a;
+}
+function yaml(v){return ['# Camel Spring Boot 4.18.x · mesclar com as configurações existentes','camel:','  component:','    kafka:',...Object.entries({'consumers-count':v.perPod,'max-poll-records':v.pollRecords,'max-poll-interval-ms':v.pollInterval,'fetch-min-bytes':v.fetchMin,'fetch-wait-max-ms':v.fetchWait,'max-partition-fetch-bytes':v.partitionFetch,'poll-timeout-ms':v.pollTimeout,'auto-commit-enable':false,'allow-manual-commit':true,'break-on-first-error':true}).map(([x,y])=>'      '+x+': '+y)].join('\n')}
+
+
+const pill=(s,c)=>'<span class="pill '+c+'">'+s+'</span>';
+const card=(title,body,cls='')=>'<section class="card '+cls+'"><h3>'+title+'</h3>'+body+'</section>';
+const note=s=>'<p class="note">'+s+'</p>';
+const message=(title,body,c='good')=>'<div class="msg '+c+'"><strong>'+title+'</strong>'+body+'</div>';
+const list=rows=>'<div class="list">'+rows.map(([l,x])=>'<div><span>'+l+'</span><b>'+x+'</b></div>').join('')+'</div>';
+const stats=rows=>'<div class="stats">'+rows.map(([l,x])=>'<div><small>'+l+'</small><b>'+x+'</b></div>').join('')+'</div>';
+const table=(heads,rows,highlight=-1)=>'<div class="scroll" tabindex="0"><table><thead><tr>'+heads.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr '+(highlight===i?'class="selected"':'')+'>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const tile=(l,x,s)=>'<div class="card tile"><strong>'+l+'</strong><b>'+x+'</b><small>'+s+'</small></div>';
+const action=(i,t)=>'<button class="flat" data-page="'+i+'">'+t+' ↗</button>';
+const edit=(g,t='Editar parâmetros')=>'<button class="flat" data-edit="'+g+'">'+t+' ↗</button>';
+const legend=(a,b,c)=>'<div class="legend"><span><i class="line"></i>'+a+'</span><span><i class="line dash"></i>'+b+'</span><span><i class="line limit"></i>'+c+'</span></div>';
+const verdict=m=>m.eta>m.D+1e-7?pill('Fora','bad'):m.eta>m.goal+1e-7?pill('Sem reserva total','warn'):pill('Na meta','good');
+const threshold=x=>x==null?'Teto limitante':ms(x);
+function plot(m,sensitivity=false,print=false){
+ const w=print?760:Math.max(256,Math.round($('main').clientWidth-(innerWidth<541?30:42))),h=print?203:w<500?227:242;
+ const left=w<480?55:68,right=w-14,bottom=h-30,top=28;
+ const {v,D,eta,goal}=m;
+ const xmax=sensitivity?Math.max(m.L*1.6,(m.max||m.L)*1.3):Math.max(D*1.12,Math.min(D*2.1,Number.isFinite(eta)?eta*1.1:D*1.12));
+ const ymin=sensitivity?Math.min(m.L*.7,xmax*.25):0;
+ const data=sensitivity?Array.from({length:121},(_,i)=>{
+  const l=ymin+(xmax-ymin)*i/120;
+  return [l,Math.min(1000*v.efficiency/100/l,v.downCap?v.downCap/m.C:Infinity)/m.peak];
+ }):m.points.slice();
+ if(!sensitivity&&data.at(-1)[0]<xmax)data.push([xmax,data.at(-1)[1]]);
+ const ymax=sensitivity?Math.max(m.target*1.35,Math.min(m.target*3,(m.cap/m.peak)*1.3)):Math.max(v.records,m.left,...data.filter(a=>a[0]<=xmax).map(a=>a[1]))*1.05;
+ const X=t=>left+(t-ymin)/(xmax-ymin)*(right-left),Y=b=>bottom-b/ymax*(bottom-top);
+ const line=(a,b,c,d,color,dash='',width=1)=>'<line x1="'+a+'" x2="'+c+'" y1="'+b+'" y2="'+d+'" stroke="var(--'+color+')" stroke-width="'+width+'" stroke-dasharray="'+dash+'"/>';
+ const label=(x,y,t,anchor='middle',css='')=>'<text class="'+css+'" text-anchor="'+anchor+'" x="'+x+'" y="'+y+'">'+t+'</text>';
+ const compact=n=>n.toLocaleString('pt-BR',{notation:'compact',maximumFractionDigits:n<1?3:1});
+ const id=print?'printGraph':'graph';
+ let svg='<svg class="plot" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+(sensitivity?'Vazão sustentável conforme a latência':'Backlog ao longo do tempo. '+integer(m.left)+' pendentes no prazo.')+'"><defs><clipPath id="cut'+id+'"><rect x="'+left+'" y="'+(top-1)+'" width="'+(right-left)+'" height="'+(bottom-top+3)+'"/></clipPath><linearGradient id="'+id+'" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--plot)" stop-opacity=".18"/><stop offset="1" stop-color="var(--plot)" stop-opacity=".02"/></linearGradient></defs>';
+ for(let i=0;i<=4;i++){let value=ymax*i/4;svg+=line(left,Y(value),right,Y(value),'line')+label(left-8,Y(value)+4,compact(value),'end')}
+ const ticks=w<480?3:6;
+ for(let i=0;i<=ticks;i++){
+  const t=ymin+(xmax-ymin)*i/ticks;
+  svg+=label(X(t),bottom+21,compact(sensitivity?t:t/60)+(sensitivity?' ms':' min'),i===0?'start':i===ticks?'end':'middle');
+ }
+ const path=data.map(([t,b],i)=>(i?'L':'M')+X(t)+' '+Y(b)).join(' ');
+ svg+='<g clip-path="url(#cut'+id+')"><path d="'+path+' L'+X(data.at(-1)[0])+' '+bottom+' L'+left+' '+bottom+' Z" fill="url(#'+id+')"/>';
+ if(sensitivity){
+  svg+=line(left,Y(m.req),right,Y(m.req),'warn','3 4',2)+line(left,Y(m.target),right,Y(m.target),'purple','6 4',2);
+ }else{
+  svg+=line(left,Y(v.records),X(goal),bottom,'purple','6 4',2)+line(X(D),top,X(D),bottom,'warn','3 4',2);
+ }
+ svg+='<path d="'+path+'" fill="none" stroke="var(--plot)" stroke-width="3" stroke-linejoin="round"/></g>';
+ if(!sensitivity){
+  svg+=label(X(D),17,'SLA '+f(v.sla)+' min','end','anno2');
+  if(eta<=xmax)svg+='<circle cx="'+X(eta)+'" cy="'+bottom+'" r="4" fill="var(--plot)"/>';
+ }else{
+  if(X(m.L)>=left){svg+=line(X(m.L),top,X(m.L),bottom,'plot','3 4');svg+=label(X(m.L),17,ms(m.L),X(m.L)<left+40?'start':'middle','annot')}
+ }
+ return svg+'</svg>';
+}
+function kpis(m){
+ const {v}=m;
+ return '<div class="tiles">'+tile('Tempo para zerar',sec(m.eta),Number.isFinite(m.eta)?sec(Math.abs(m.D-m.eta))+(m.ok?' de folga':' de atraso'):'Uma fila não diminui')+
+ tile(v.incident==='none'?'Vazão inicial':'Vazão sem incidente',f(m.effective)+' <em>reg/s</em>',rate(m.req)+' necessários')+
+ tile('Latência média',f(m.L)+' <em>ms</em>',m.max==null?'Teto impede o prazo':'Limite de '+ms(m.max)+' sem falha')+
+ tile('Orçamento por poll',pct(100*m.use),sec(m.worst/1000)+' de '+sec(v.pollInterval/1000))+'</div>';
+}
+function backlog(m,print=false){
+ return '<section class="card"><div class="row"><h3>Projeção do backlog</h3>'+legend('Simulação','Meta com reserva','Prazo')+'</div>'+plot(m,false,print)+stats([['Pendentes no prazo',integer(m.left)],['Meta de conclusão',sec(m.goal)],['Vazão alvo',rate(m.target)]])+'</section>';
+}
+function overall(m){
+ const v=m.v,n1=simulate({...v,pods:v.pods-1,incident:'none'},m.L);
+ const extra=m.dl?'<p>Sucessos estimados até a primeira drenagem ou o fim do prazo, o que ocorrer primeiro: '+f((v.records+v.arrival*Math.min(m.eta,m.D)-m.left)*(1-m.dl),0)+'.</p>':'';
+ return kpis(m)+backlog(m)+message(m.title,advice(m).join(' ')+extra,m.tone)+comparison(m)+
+ '<div class="two">'+card('Capacidade em operação normal',list([['Consumidores ativos',m.C+' de '+v.pods*v.perPod],['Vazão teórica',rate(m.raw)],['Vazão líquida inicial',rate(m.net)],['Limite com reserva',threshold(m.ideal)],['N−1 desde o início',sec(n1.eta)]])+action(1,'Ver carga por partição'))+
+ card('Percurso de um registro','<div class="flow"><b>Kafka<small>'+v.parts+' partições</small></b><span>→</span><b>Camel<small>'+v.pods+' pods</small></b><span>→</span><b>Serviços<small>'+(m.measured?'Incluídos':ms(m.service))+'</small></b><span>→</span><b>Commit<small>'+(m.measured?'Incluído':'A cada '+m.batch)+'</small></b></div>'+note('Estimativa local com carga contínua. O teto é dividido entre consumidores ativos. A tela de resiliência mostra o efeito de pausas. O prazo mede a drenagem da fila, incluindo DLT confirmada.')+action(2,'Analisar latência'))+'</div>'+topologies(m);
+}
+function alternatives(m){
+ const {v}=m,b={...v,incident:'none'},dist=m.dist;
+ const cases=[['Atual, sem incidente',b,dist],['Um pod a menos (N−1)',{...b,pods:v.pods-1},dist],['Dobrar pods',{...b,pods:v.pods*2},dist],['Novo lote equilibrado',{...b,split:'even',pods:v.pods*2,parts:Math.max(v.parts,Math.min(10000,2*v.pods*v.perPod))}]];
+ if(!m.impossible&&m.needed<=10000&&Math.ceil(m.needed/v.perPod)<=1000)cases.push(['Novo lote para a meta',{...b,split:'even',pods:Math.ceil(m.needed/v.perPod),parts:m.needed}]);
+ return cases.map(([name,s,d])=>[name,s.pods,s.parts,simulate(s,m.L,d)]);
+}
+function topologies(m){
+ const rows=alternatives(m).map(([n,p,k,r])=>[n,p,k,r.C,rate(r.effective),sec(r.eta),verdict(r)]);
+ return card('Escalabilidade e disponibilidade',table(['Sem interrupções','Pods','Partições','Ativos','Vazão inicial','Duração','Prazo'],rows,0)+note(m.impossible?'O teto downstream inviabiliza a reserva em qualquer topologia.':'Mínimo teórico com distribuição equilibrada para a meta: '+f(m.needed)+' consumidores ativos e ao menos tantas partições. A divisão inteira dos registros pode exigir folga adicional.')+note('N−1 supõe a ausência de um pod desde o início. As linhas de novo lote simulam outra distribuição. Adicionar partições não redistribui os registros existentes. Avalie a ordenação por chave antes de alterar o tópico.'));
+}
+let partPage=0;
+function partitions(m){
+ const {v}=m,peak=Math.max(...m.loads),max=Math.max(...m.dist),limit=Math.max(0,m.cap*m.D*v.records/(v.records+v.arrival*m.D));
+ const first=partPage*20;
+ const rows=m.dist.slice(first,first+20).map((b,j)=>{
+  const i=j+first;
+  return ['P'+i,'C'+(i%m.C),'<div style="min-width:84px">'+f(b)+'<div class="bar"><i style="width:'+100*b/max+'%"></i></div></div>',pct(100*b/v.records),rate(v.arrival*b/v.records),sec(m.drain[i]),integer(m.atD[i])];
+ });
+ const mix=[50,55,60,70,80,90].map(share=>{
+  const a=simulate({...v,parts:2,split:'hot',share},m.L);
+  return [share+' / '+(100-share),f(a.dist[0]),f(a.dist[1]),sec(a.eta),integer(a.left),verdict(a)];
+ });
+ return '<div class="row"><div class="sub">Atribuição simulada em rodízio por consumidor.</div>'+edit(1,'Editar distribuição')+'</div>'+
+ '<div class="two">'+card('Maior carga por consumidor',list([['Consumidor mais carregado','C'+m.loads.indexOf(peak)],['Registros atribuídos',f(peak)],['Parcela do trabalho',pct(100*m.peak)],['Vazão disponível',rate(m.cap)]]))+
+ card('Limites sem interrupções',list([['Máximo por consumidor',f(Math.floor(limit))],['Concentração tolerável',pct(Math.min(100,100*limit/v.records))],['Ativos com registros',m.used+' de '+m.C],['Sem partição',f(m.idle)]]))+'</div>'+
+ card('Backlog por partição',table(['Partição','Atribuição inicial','Registros','Peso','Entradas','Conclusão','Pendentes'],rows)+
+ (v.parts>20?'<div class="row"><button id="prev" '+(!partPage?'disabled':'')+'>Anterior</button><span>'+f(first+1)+'–'+f(Math.min(first+20,v.parts))+' de '+f(v.parts)+'</span><button id="next" '+(first+20>=v.parts?'disabled':'')+'>Próxima</button></div>':'')+note('Consumidores com várias partições dividem a capacidade proporcionalmente à fila. Os tempos são projetados. Durante uma perda de pod, o simulador refaz a atribuição.'))+
+ card('Sensibilidade com duas partições',table(['Divisão (%)','P0','P1','Duração','Pendentes','Prazo'],mix)+note('Experimento com duas partições, mantendo os demais parâmetros. No cluster, confira a atribuição real, as taxas por chave e o lag por partição.'));
+}
+function latency(m){
+ const {v}=m;
+ const levels=[...new Set([10,20,30,40,50,60,100,200,500,m.L])].sort((a,b)=>a-b);
+ const rows=levels.map(l=>{const a=simulate(v,l,m.dist);return [ms(l),rate(a.effective),sec(a.eta),integer(a.left),verdict(a)]});
+ const commits=m.measured?message('Média observada','O commit já está incluído na medição. Use o modelo por componentes para comparar frequências.') :
+ card('Custo do commit',table(['Estratégia','Registros','Custo por registro','Latência total','Duração'],[['Por evento',1],['A cada 10',10],['A cada 50',50],['Poll cheio',v.pollRecords],['Configurada',m.batch]].map(([s,b])=>[s,b,ms(v.commitMs/b),ms(m.base+v.commitMs/b),sec(simulate(v,m.base+v.commitMs/b,m.dist).eta)]),4)+note('Custo amortizado = duração do commit ÷ registros confirmados. Um lote real pode ser menor. No modo temporal informe a quantidade média por intervalo. Mais registros pendentes ampliam a exposição a reprocessamento. Nunca avance sobre uma falha anterior na mesma partição.'));
+ return '<div class="row"><div class="sub">Limites calculados com a distribuição atual, sem incidentes.</div>'+edit(2,'Editar rota')+'</div>'+
+ '<section class="card"><div class="row"><h3>Vazão sustentável × latência</h3>'+legend('reg/s','Meta','Mínimo')+'</div>'+plot(m,true)+stats([['Latência atual',ms(m.L)],['Limite do SLA',threshold(m.max)],['Limite com reserva',threshold(m.ideal)]])+note('A curva mostra a taxa total suportada pela fila mais carregada, limitada pelo teto por consumidor. Valores acima da escala são recortados. A linha vertical indica a média atual quando visível.')+'</section>'+
+ card('Sensibilidade da duração',table(['Média','Vazão inicial','Duração','Pendentes','Prazo'],rows,levels.indexOf(m.L))+note('Cada linha substitui a latência média completa. A duração inclui o incidente selecionado.'))+commits+
+ card('Como ler a latência','<p>Em série, some os tempos dos serviços. Em paralelo, use o maior tempo como aproximação ideal para chamadas independentes. Sob variabilidade, a média do máximo das latências pode superar a maior média individual.</p><p>Meça desde o início do tratamento até a confirmação do offset. Para throughput use a média. Para investigar picos, compare P95, P99 e o maior intervalo entre polls.</p>','doc');
+}
+function resilience(m){
+ const {v}=m,base=simulate({...v,incident:'none'},m.L,m.dist);
+ const count=v.records+v.arrival*Math.min(m.D,m.eta)-m.left;
+ return '<div class="row">'+edit(3,'Editar retries e DLT')+edit(4,'Configurar interrupção')+'</div>'+
+ '<div class="two">'+card('Falhas e novas tentativas',list([['Tentativas por evento',m.measured?'Já incluídas':f(m.attempts,4)],['Tempo médio de falhas',m.measured?'Já incluído':ms(m.lost)],['Espera média de backoff',m.measured?'Já incluída':ms(m.wait)],['Fração enviada à DLT',f(m.dl*100,6)+'%']]))+
+ card('Resultados até o prazo',list([['Registros finalizados',f(count,0)],['Sucessos estimados',f(count*(1-m.dl),2)],['Envios à DLT',f(count*m.dl,3)],['Pendentes',integer(m.left)]])+note('Contagem até a primeira drenagem ou o prazo, o que vier antes. Valores esperados podem ser fracionários.'))+'</div>'+
+ card('Linha do tempo',table(['Fase','Início','Fim','Ativos','Cota por ativo','Fila inicial'],m.events.map(e=>[e.label,sec(e.t),sec(e.end),e.n,rate(e.cap),f(e.total,0)]))+stats([['Sem incidente',sec(base.eta)],['Cenário atual',sec(m.eta)],['Tempo adicional',Number.isFinite(m.eta)&&Number.isFinite(base.eta)?sec(Math.max(0,m.eta-base.eta)):'—']])+note('A simulação termina quando todas as filas zeram pela primeira vez. No rollout, as pausas de rebalance são adicionais à janela com um pod a menos. Na parada total, as entradas continuam e o consumo é suspenso.'))+
+ message('Critério de negócio',m.dl>0?'Confirme os envios à DLT e reconcilie os eventos. Se o SLA exige todos os registros bem-sucedidos, a drenagem não basta.':'Valide idempotência com falhas após o efeito no serviço e antes do commit. Não conte uma nova tentativa como uma nova operação.',m.dl?'warn':'good')+
+ card('Política de recuperação','<ol><li>Defina o timeout da tentativa e um limite de retries. Classifique falhas permanentes separadamente.</li><li>Se o serviço falhar, aguarde o backoff antes de tentar de novo. Preserve a chave idempotente.</li><li>Ao esgotar as tentativas, publique na DLT com tópico, partição, offset, motivo e correlação. Aguarde a confirmação.</li><li>Se a DLT falhar, preserve o offset pendente e alerte a operação. Esse bloqueio exige um cenário de parada no simulador.</li><li>Reprocesse a DLT com deduplicação e reconcilie os sucessos únicos. Trate dependências de ordenação por chave.</li></ol>','doc');
+}
+
+function tuning(m){
+ const {v}=m;
+ const level=m.use>=1?'bad':m.use>=.5?'warn':'good';
+ return '<div class="row"><div class="sub">Referência do componente Camel Kafka 4.18.x para Spring Boot.</div>'+edit(5,'Editar poll e fetch')+'</div>'+
+ card('Tempo entre chamadas de poll()',list([['Processamento médio do lote cheio',ms(v.pollRecords*m.L)],['Cauda usada por registro',ms(Math.max(m.L,v.tailMs))],['Orçamento conservador',ms(m.worst)],['Intervalo configurado',ms(v.pollInterval)],['Máximo com metade do intervalo livre',f(m.safe)+' registros']])+'<div class="bar"><i style="width:'+Math.min(100,m.use*100)+'%;background:var(--'+(level==='good'?'plot':level)+')"></i></div>'+message(pct(m.use*100)+' do intervalo',m.use>=1?'Revise tamanho do lote e pausas antes de aplicar o YAML. A extrapolação pode causar rebalance.':m.use>=.5?'Meça a cauda do lote real e teste lotes menores.':'Há folga no modelo. Confira o maior intervalo observado no cliente.',level)+note('Orçamento = registros × maior valor entre média e cauda + pausas extras + timeout do poll. É uma hipótese de estresse, não o P99 do lote. A espera máxima pode não ocorrer. Use o extra apenas para pausas que ainda não entraram na cauda. O teto downstream não adiciona espera automática a este cálculo.'))+
+ card('Benchmark de tamanho de lote',table(['Registros/poll','Orçamento','Uso do intervalo','Avaliação'],[50,100,250,500].map(n=>{
+  const k=cost({...v,pollRecords:n}),x=n*Math.max(k.L,v.tailMs)+v.retryBudget+v.pollTimeout,u=x/v.pollInterval;
+  return [n,ms(x),pct(u*100),u>=1?pill('Crítico','bad'):u>=.5?pill('Atenção','warn'):pill('Com folga','good')]}))+note('O limiar de 50% é uma margem de planejamento. max.poll.records limita a entrega por chamada. Os parâmetros de fetch controlam o volume e a espera de leitura e não alteram diretamente a vazão desta simulação.'))+
+ '<section class="card"><div class="row"><h3>Configuração inicial</h3><button id="copy">Copiar YAML</button></div><pre id="yaml">'+esc(yaml(v))+'</pre>'+note('O YAML reflete os controles de Kafka, inclusive combinações de risco. Revise a versão, os parâmetros do endpoint, os timeouts e a política de falhas. Preserve credenciais, group ID e bootstrap servers. A estratégia de lote e os retries exigem implementação na rota.')+'</section>'+
+ card('Commit manual na rota','<p>Para a estratégia por evento, execute este Processor na thread do consumidor após confirmar todas as etapas obrigatórias. Em lote, confirme apenas o prefixo contíguo concluído por partição.</p><pre>'+esc('import org.apache.camel.Processor;\nimport org.apache.camel.component.kafka.KafkaConstants;\nimport org.apache.camel.component.kafka.consumer.KafkaManualCommit;\n\nProcessor confirmar = exchange -> {\n    KafkaManualCommit offset = exchange.getMessage()\n        .getHeader(KafkaConstants.MANUAL_COMMIT, KafkaManualCommit.class);\n    if (offset == null) {\n        throw new IllegalStateException("Commit manual indisponível");\n    }\n    offset.commit();\n};')+'</pre><p>Habilitar o cabeçalho de commit manual exige que a rota faça a chamada. Uma exceção tratada como sucesso pode antecipar a confirmação. Valide o caminho de erro, o comportamento de <code>breakOnFirstError</code> e o gerenciador de commits escolhido.</p>','doc');
+}
+function guide(m){
+ const ref=(url,n)=>'<li><a target="_blank" rel="noopener noreferrer" href="'+url+'">'+n+' ↗</a></li>';
+ return card('Como validar o cenário','<ol><li>Confira a quantidade de consumidores do mesmo grupo e a atribuição real. Registre os offsets confirmados e o fim de cada partição no início do teste.</li><li>Produza uma carga controlada com a mesma distribuição de chaves e tamanhos da produção. Meça o fluxo real em regime estável.</li><li>Teste 50, 100, 250 e 500 registros por poll em ambiente isolado. Altere uma variável por vez. Meça média, P50, P95 e P99 por serviço, commit e rota.</li><li>Injete timeout, falha após efeito externo, duplicata, indisponibilidade de DLT e perda de pod. Verifique o reinício a partir do offset confirmado.</li><li>Reconcilie os IDs únicos com o lote de origem. Para o cenário atual, o prazo é de '+sec(m.D)+' e a meta com reserva é de '+sec(m.goal)+'. Documente entradas adicionais, falhas, reprocessamentos e custos.</li></ol>','doc')+
+ card('Diagnóstico em produção',table(['Sinal','Interpretação e ação'],[
+ ['Sucessos únicos/s','Compare com '+rate(m.req)+' e com o objetivo de '+rate(m.target)+'. Reconcilie por identificador de negócio.'],
+ ['records-consumed-rate','Leituras do cliente podem anteceder o fim da rota. Compare com sucessos, erros e DLT.'],
+ ['records-lag-max','Usa a posição corrente do cliente. Confira separadamente o fim do log menos o offset confirmado pelo grupo em cada partição. A distância entre offsets pode diferir da contagem de registros.'],
+ ['commit-latency-avg, commit-latency-max, commit-rate','Verifique saturação, frequência de confirmação e atrasos do coordenador.'],
+ ['time-between-poll-max, rebalance-total','Compare o maior intervalo com max.poll.interval.ms e correlacione com reinícios e pausas da JVM.'],
+ ['HTTP P95/P99, timeouts e pool','Separe espera por conexão, execução e novas tentativas. Confira limites de concorrência e cotas dos serviços.'],
+ ['CPU, throttling e pausas de GC','Correlacione os picos com a duração dos lotes e com o consumo de memória.'],
+ ['DLT, retries e duplicidades','Monitore contagens por causa e partição. Registre correlação, tentativas e resultado da reconciliação.']
+ ])+note('Nomes e disponibilidade variam com a versão do cliente e o exportador de métricas.'),'doc')+
+ card('Rotas e concorrência no Camel',table(['Recurso','Aplicação'],[['direct','Invocação direta e síncrona entre rotas. Confirme se alguma etapa posterior muda de thread.'],['multicast e parallelProcessing','Execute operações independentes. Aguarde todas as respostas obrigatórias e valide falhas parciais. Use synchronous para retomar na thread de origem do multicast e confirme a afinidade com o consumidor.'],['seda','Fila em memória entre rotas. Avalie durabilidade, pressão de retorno e a espera pela conclusão antes de confirmar.'],['threads','Transfere trabalho para um pool. Não compartilhe o KafkaConsumer com threads concorrentes. Preserve ordem e confirmação na thread correta.']]),'doc')+
+ card('Fórmulas e hipóteses','<p>Uma assinatura de tópico, grupo convencional, consumidores homogêneos e processamento serial de registros por consumidor. Tempos em segundos, exceto a latência L em ms. Eficiência e reserva em frações.</p>'+
+ '<div class="math"><code>C = mín(partições, pods × consumidores/pod)<br>V por consumidor = mín(1.000 × eficiência / L, teto / C)<br>Prazo alvo = SLA × (1 − reserva)<br>V mínima = backlog / SLA + entradas/s<br>V alvo = backlog / prazo alvo + entradas/s</code></div>'+
+ '<p>Sem teto, use apenas a primeira parcela da capacidade. A cota é fixa entre consumidores ativos e não é transferida ao esvaziar uma fila. Isso pode subestimar a capacidade de um serviço com cotas compartilhadas. A vazão inicial soma as cotas dos consumidores com carga.</p>'+
+ '<div class="math"><code>Fila i após Δt = máx(0, fila i + (entradas i − capacidade i) × Δt)<br>Tempo de drenagem = máxᵢ(fila i / (capacidade i − entradas i))<br>L limite = 1.000 × eficiência / (V mínima × maior fração de carga)</code></div>'+
+ '<p>As fórmulas de tempo e limite valem em regime constante, com saldo positivo nas filas ocupadas e teto suficiente. Atribuição simulada = índice da partição módulo C. A carga manual é inteira. As entradas seguem os pesos originais e as filas dividem serviço proporcionalmente ao saldo. Uma mudança de capacidade inicia outra fase. A simulação é contínua e pode gerar frações de registro.</p>'+
+ '<div class="math"><code>q = p^(r + 1)<br>L = custos fixos + (1 − q) × serviço bem-sucedido<br>+ Σᵢ₌₁…ᵣ₊₁ pⁱ × custo da tentativa falha<br>+ Σᵢ₌₁…ᵣ pⁱ × backoff inicial × fator^(i−1)<br>+ q × custo da DLT + commit / registros por commit</code></div>'+
+ '<p>p é a chance de falha de uma tentativa da rota downstream, r é o máximo de retries e q é a probabilidade de DLT. O modelo assume independência, publicação confirmada e custos fixos pagos uma vez. Falhas correlacionadas pedem um teste de interrupção. A opção medida substitui a composição inteira. A eficiência cobre somente perdas residuais.</p>','doc')+
+ card('Glossário',table(['Termo','Significado'],[['SLA','Prazo acordado. Aqui mede o tempo para zerar a fila com entradas simultâneas.'],['Backlog e lag','Trabalho pendente e distância entre posições de leitura ou confirmação e o fim do log.'],['Commit','Confirma a posição de retomada por partição. Não torna uma chamada HTTP atômica com o Kafka.'],['DLT','Tópico de destino de falhas esgotadas, sujeito a reconciliação e reprocessamento.'],['N−1','Operação com um pod a menos.'],['P99','Percentil abaixo do qual estão 99% dos valores medidos.']]),'doc')+
+ card('Documentação oficial','<ul>'+ref('https://kafka.apache.org/41/configuration/consumer-configs/','Apache Kafka 4.1 · Consumer Configs')+ref('https://kafka.apache.org/41/operations/monitoring/','Apache Kafka 4.1 · Monitoramento')+ref('https://kafka.apache.org/41/javadoc/org/apache/kafka/clients/consumer/KafkaConsumer.html','KafkaConsumer · Grupos, offsets e concorrência')+ref('https://camel.apache.org/components/4.18.x/kafka-component.html','Camel 4.18.x · Kafka e commit manual')+ref('https://camel.apache.org/components/4.18.x/direct-component.html','Camel 4.18.x · Direct')+ref('https://camel.apache.org/components/4.18.x/eips/multicast-eip.html','Camel 4.18.x · Multicast')+ref('https://camel.apache.org/components/4.18.x/seda-component.html','Camel 4.18.x · SEDA')+ref('https://camel.apache.org/components/4.18.x/eips/threads-eip.html','Camel 4.18.x · Threads')+'</ul>'+note('Confira a versão efetiva do cliente kafka-clients e do Camel implantado. Os links externos exigem internet. A simulação inteira funciona localmente.'),'doc');
+}
+let page=0,current=null,reference=null,toastTimer;
+function comparison(m){
+ if(!reference)return '';
+ const b=reference.model;
+ return card('Comparação lado a lado',table(['Indicador','Atual',esc(reference.name)],[
+ ['Backlog / SLA',... [m,b].map(r=>f(r.v.records)+' / '+r.v.sla+' min')],
+ ['Pods × cons./pod / partições',...[m,b].map(r=>r.v.pods+' × '+r.v.perPod+' / '+r.v.parts)],
+ ['Latência',ms(m.L),ms(b.L)],['Vazão estimada',rate(m.effective),rate(b.effective)],['Duração',sec(m.eta),sec(b.eta)],['Pendentes',integer(m.left),integer(b.left)],['Uso do poll',pct(m.use*100),pct(b.use*100)],['Diagnóstico',m.title,b.title]
+ ])+'<button id="clearCompare" class="flat">Encerrar comparação</button>');
+}
+function render(){
+ const m=current;if(!m)return;
+ const {v}=m;
+ const heading='<div class="heading"><div class="row" role="status"><div class="kicker">Kafka / Apache Camel · Simulação local</div>'+pill(m.title,m.tone)+'</div><h2>'+['Capacidade de consumo',...tabs.slice(1)][page]+'</h2><div class="sub">'+f(v.records)+' registros · '+f(v.sla)+' min de SLA · '+plural(v.pods,'pod','pods')+' · '+plural(v.parts,'partição','partições')+' · '+v.efficiency+'% de eficiência</div></div>';
+ const safety=page>0&&page!==4&&m.use>=1?message('Risco crítico de rebalance','Orçamento de '+pct(m.use*100)+' do intervalo. '+action(4,'Revisar poll'),'bad'):'';
+ $('out').innerHTML=heading+safety+[overall,partitions,latency,resilience,tuning,guide][page](m);
+ document.querySelectorAll('#nav button').forEach((el,i)=>{if(i===page)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current')});
+}
+function update(){
+ try{
+  current=evaluate(read());$('issue').hidden=true;render();
+ }catch(e){
+  current=null;$('out').replaceChildren();$('issue').hidden=false;$('issue').textContent=e.message;
+ }
+ $('print').disabled=$('export').disabled=$('save').disabled=$('compare').disabled=!current;
+ $('report').replaceChildren();
+}
+function setInputs(v,i=-1,hint='Cenário personalizado.'){
+ for(const k of Object.keys(defs))$(k).value=v[k]??defaults[k];
+ $('preset').value=i;$('presetHint').textContent=i<0?hint:presets[i][2];partPage=0;update();
+}
+function preset(i){setInputs({...defaults,...presets[i][1]},i)}
+function navTo(i){
+ page=i;partPage=0;render();if(innerWidth<=880)mobile(false);
+ window.scrollTo({top:Math.max(0,$('main').getBoundingClientRect().top+scrollY-$('nav').parentElement.offsetHeight-13)});
+ const btn=$('nav').children[i];if(btn.offsetLeft+btn.offsetWidth>$('nav').scrollLeft+$('nav').clientWidth||btn.offsetLeft<$('nav').scrollLeft)$('nav').scrollLeft=btn.offsetLeft-18;
+}
+function mobile(show){$('controls').classList.toggle('show',show);$('mobile').textContent=show?'Ocultar':'Editar';$('mobile').setAttribute('aria-expanded',show)}
+$('mobile').onclick=()=>mobile(!$('controls').classList.contains('show'));
+$('inputs').oninput=()=>{$('preset').value=-1;$('presetHint').textContent='Cenário personalizado.';partPage=0;update()};
+$('preset').onchange=()=>preset(+$('preset').value);
+$('reset').onclick=()=>{reference=null;preset(0);navTo(0)};
+$('theme').onclick=()=>{$('theme').textContent=document.documentElement.classList.toggle('dark')?'Tema claro':'Tema escuro'};
+function toast(s){clearTimeout(toastTimer);$('toast').className='msg good';$('toast').hidden=false;$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').hidden=true,4000)}
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.page!==undefined)navTo(+b.dataset.page);
+ if(b.dataset.edit!==undefined){
+  mobile(true);const el=$('group'+b.dataset.edit);el.open=true;el.scrollIntoView({block:'center'});el.querySelector('summary').focus({preventScroll:true});
+ }
+ if(b.id==='next'||b.id==='prev'){partPage+=b.id==='next'?1:-1;render()}
+ if(b.id==='clearCompare'){reference=null;render()}
+ if(b.id==='copy'){
+  try{await navigator.clipboard.writeText(yaml(current.v));toast('YAML copiado.')}
+  catch{const range=document.createRange();range.selectNodeContents($('yaml'));getSelection().removeAllRanges();getSelection().addRange(range);toast(document.execCommand('copy')?'YAML copiado.':'YAML selecionado. Use Ctrl+C ou ⌘C.')}
+ }
+});
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(render,100)});
+
+const key='kafka-lab-v2';
+function saved(){
+ try{const a=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.name==='string'&&x.inputs):[]}catch{return []}
+}
+function saveRows(a){
+ try{localStorage.setItem(key,JSON.stringify(a));return true}
+ catch{$('fileNote').textContent='Armazenamento indisponível ou cheio. Use Exportar e salve um JSON.';return false}
+}
+function refresh(){
+ const a=saved();$('stored').replaceChildren(...a.map((x,i)=>new Option(x.name,i)));
+ $('open').disabled=$('remove').disabled=!a.length;$('compare').disabled=!current||!a.length;
+ $('remove').textContent='Excluir';$('fileNote').textContent=a.length?'':'Nenhum cenário salvo neste navegador.';
+}
+$('library').onclick=()=>{refresh();$('files').showModal()};
+$('save').onclick=()=>{
+ if(!current)return;
+ const name=$('saveName').value.trim()||'Simulação '+new Date().toLocaleString('pt-BR');
+ if(saveRows([{name,inputs:current.v},...saved()])){refresh();$('fileNote').textContent='Cópia salva.';$('saveName').value=''}
+};
+$('stored').onchange=()=>{$('remove').textContent='Excluir'};
+$('remove').onclick=()=>{
+ if($('remove').textContent==='Excluir'){$('remove').textContent='Confirmar exclusão';return}
+ const rows=saved();rows.splice(+$('stored').value,1);if(saveRows(rows))refresh();
+};
+function validate(obj){
+ if(!obj||typeof obj!=='object'||Array.isArray(obj)||!['records','sla','parts','pods','routeMode'].every(k=>Object.hasOwn(obj,k)))throw Error('Formato de cenário inválido.');
+ const v={...defaults};
+ for(const [k,d] of Object.entries(defs)){
+  if(!Object.hasOwn(obj,k))continue;
+  const x=obj[k];
+  const invalid=typeof x!==typeof d.value||(typeof x==='number'?(!Number.isFinite(x)||x<d.min||x>d.max||d.step===1&&!Number.isInteger(x)):k==='weights'?x.length>200000:!Object.hasOwn(d.min,x));
+  if(invalid)throw Error('Valor inválido em '+d.label+'.');
+  v[k]=x;
+ }
+ if(v.split==='manual'&&(!/^[\d\s,;]+$/.test(v.weights)||counts(v).length!==v.parts||counts(v).reduce((a,b)=>a+b,0)!==v.records))throw Error('A distribuição manual não corresponde ao backlog.');
+ return evaluate(v);
+}
+function loadFile(x,compare=false){
+ const m=validate(x.inputs);
+ if(compare)reference={model:m,name:x.name};
+ else{reference=null;setInputs(m.v,-1,'Carregado · '+(x.name||'JSON'))}
+ $('files').close();navTo(0);
+ if(compare)$('clearCompare').closest('section').scrollIntoView({block:'center'});
+}
+for(const id of ['open','compare'])$(id).onclick=()=>{try{loadFile(saved()[+$('stored').value],id==='compare')}catch(e){$('fileNote').textContent=e.message}};
+$('import').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{
+  if(file.size>12000000)throw Error('Limite de 12 MB.');
+  const obj=JSON.parse(await file.text());if(!obj.version&&obj.inputs?.routeMode!=='measured'&&obj.inputs?.measuredMs===0)obj.inputs.measuredMs=defaults.measuredMs;loadFile({name:file.name,inputs:obj.inputs});
+ }catch(err){$('fileNote').textContent='Falha ao importar. '+err.message}
+ e.target.value='';
+};
+function download(name,content,type){
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);$('downloads').close();
+}
+$('export').onclick=()=>{if(current)$('downloads').showModal()};
+$('json').onclick=()=>{
+ const m=current;const data={version:2,generatedAt:new Date().toISOString(),inputs:m.v,note:'Estimativas locais. Tempos em segundos salvo campos em ms. ETA nula significa que a fila não converge. Limite de latência nulo indica teto insuficiente.',results:{eta:m.eta,remaining:m.left,rate:m.effective,required:m.req,target:m.target,active:m.C,latencyMs:m.L,maxLatencyMs:m.max,targetLatencyMs:m.ideal,dltFraction:m.dl,pollFraction:m.use,diagnosis:m.title,distribution:m.dist,remainingByPartition:m.atD,etaByPartition:m.drain},camelYaml:yaml(m.v)};
+ download('kafka-cenario-v2.json',JSON.stringify(data,null,2),'application/json');
+};
+function csv(name,rows){
+ const cell=x=>'"'+String(typeof x==='number'?Number.isFinite(x)?String(+x.toFixed(7)).replace('.',','):'Não converge':x).replaceAll('"','""')+'"';
+ download(name,'\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
+}
+$('csv').onclick=()=>{const m=current;csv('kafka-particoes.csv',[['Partição','Consumidor inicial','Backlog','Entradas reg/s','Duração s','Pendentes estimados'],...m.dist.map((b,i)=>[i,i%m.C,b,m.v.arrival*b/m.v.records,m.drain[i],m.atD[i]])])};
+$('csv2').onclick=()=>csv('kafka-topologias.csv',[['Topologia sem incidente','Pods','Partições','Ativos','Vazão inicial reg/s','Duração s','Pendentes','Prazo','Reserva'],...alternatives(current).map(([n,p,k,r])=>[n,p,k,r.C,r.effective,r.eta,r.left,r.eta<=r.D+1e-7?'Dentro':'Fora',r.eta<=r.goal+1e-7?'Sim':'Não'])]);
+function report(){
+ const m=current;
+ if(!m){$('report').textContent='Parâmetros inválidos. Corrija os campos antes de imprimir.';return}
+ const v=m.v;
+ const title=n=>'<div class="row"><span class="kicker">Kafka Capacity Lab · v2.0</span><small>'+new Date().toLocaleDateString('pt-BR')+' · '+n+' / 2</small></div>';
+ $('report').innerHTML='<div class="sheet">'+title(1)+'<h2>Projeção de capacidade</h2><div class="sub">'+f(v.records)+' registros · '+v.sla+' min · '+v.reserve+'% de reserva · '+plural(v.pods,'pod','pods')+' · '+plural(v.parts,'partição','partições')+' · '+plural(v.perPod,'consumidor','consumidores')+'/pod · '+v.efficiency+'% de eficiência</div>'+kpis(m)+backlog(m,true)+message(m.title,advice(m).join(' '),m.tone)+topologies(m)+'</div><div class="sheet">'+title(2)+'<h2>Premissas e validação operacional</h2>'+
+ '<div class="two">'+card('Carga e distribuição',list([['Entradas',rate(v.arrival)],['Distribuição',defs.split.min[v.split]],['Maior carga por consumidor',pct(100*m.peak)],['Capacidade por consumidor',rate(m.cap)],['Teto downstream',v.downCap?rate(v.downCap):'Ignorado'],['L limite com reserva',threshold(m.ideal)]]))+
+ card('Rota e falhas',list([['Modelo',v.routeMode],['Serviços A / B / C',m.measured?'Medidos':[v.downA,v.downB,v.downC].join(' / ')+' ms'],['Commit',m.measured?'Medido':ms(v.commitMs)+' / '+m.batch+' reg.'],['Falha / retries',m.measured?'Medidos':pct(v.fail)+' / '+v.retries],['DLT esperada',f(100*m.dl,6)+'%'],['Incidente',defs.incident.min[v.incident]]]))+'</div>'+
+ card('Fases da simulação',table(['Etapa','Início','Fim','Ativos','Fila inicial'],m.events.map(e=>[e.label,sec(e.t),sec(e.end),e.n,integer(e.total)]))+note('A simulação termina na primeira drenagem. Envios confirmados à DLT reduzem a fila e exigem reconciliação separada.'))+
+ '<div class="two">'+card('Configuração proposta','<pre>'+esc(yaml(v).split('\n').slice(1).join('\n'))+'</pre>')+
+ card('Validação antes do uso','<p>Cauda de '+ms(v.tailMs)+' por evento, com '+ms(v.retryBudget)+' de pausas extras. Lote máximo para manter metade do intervalo livre: '+f(m.safe)+' registros.</p><p>Verifique a atribuição real, o lag confirmado e a duração entre polls. Compare sucessos únicos com a meta de '+rate(m.target)+'.</p><p>Exija o commit explícito na thread do consumidor. Verifique falhas parciais, duplicatas e interrupção da DLT.</p>')+'</div>'+note('Resumo do cenário ativo. Exporte também o JSON para reproduzir todos os parâmetros e o CSV para obter os saldos individuais. Referências técnicas no guia do HTML. Estimativas sem conexão com o ambiente.')+'</div>';
+}
+window.addEventListener('beforeprint',report);
+$('print').onclick=()=>{if(current){report();window.print()}};
+preset(0);
+</script>
+</body>
+</html>
